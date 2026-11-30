@@ -13,9 +13,6 @@ use num_complex::Complex;
 
 pub struct Rotate90F32 {
     sign: float32x4_t,
-    /// The factor to multiply a value with swapped real and imaginary parts by to rotate it, for
-    /// the fused rotations.
-    rotation: float32x4_t,
 }
 
 impl Rotate90F32 {
@@ -23,11 +20,6 @@ impl Rotate90F32 {
     pub fn new(direction: FftDirection) -> Self {
         Self {
             sign: if direction == FftDirection::Inverse {
-                unsafe { vld1q_f32([-1.0, 1.0, -1.0, 1.0].as_ptr()) }
-            } else {
-                unsafe { vld1q_f32([1.0, -1.0, 1.0, -1.0].as_ptr()) }
-            },
-            rotation: if direction == FftDirection::Inverse {
                 unsafe { vld1q_f32([-1.0, 1.0, -1.0, 1.0].as_ptr()) }
             } else {
                 unsafe { vld1q_f32([1.0, -1.0, 1.0, -1.0].as_ptr()) }
@@ -48,18 +40,6 @@ impl Rotate90F32 {
     #[inline(always)]
     pub unsafe fn rotate(&self, values: float32x4_t) -> float32x4_t {
         unsafe { vmulq_f32(self.sign, vrev64q_f32(values)) }
-    }
-
-    /// Rotates `values` and adds the result to `acc`, with a fused multiply-add.
-    #[inline(always)]
-    pub unsafe fn rotate_and_add(&self, acc: float32x4_t, values: float32x4_t) -> float32x4_t {
-        unsafe { vfmaq_f32(acc, vrev64q_f32(values), self.rotation) }
-    }
-
-    /// Rotates `values` and subtracts the result from `acc`, with a fused multiply-subtract.
-    #[inline(always)]
-    pub unsafe fn rotate_and_sub(&self, acc: float32x4_t, values: float32x4_t) -> float32x4_t {
-        unsafe { vfmsq_f32(acc, vrev64q_f32(values), self.rotation) }
     }
 
     #[inline(always)]
@@ -252,9 +232,6 @@ pub unsafe fn transpose_complex_2x2_f32(left: float32x4_t, right: float32x4_t) -
 
 pub(crate) struct Rotate90F64 {
     sign: float64x2_t,
-    /// The factor to multiply a value with swapped real and imaginary parts by to rotate it, for
-    /// the fused rotations.
-    rotation: float64x2_t,
 }
 
 impl Rotate90F64 {
@@ -262,11 +239,6 @@ impl Rotate90F64 {
     pub fn new(direction: FftDirection) -> Self {
         Self {
             sign: if direction == FftDirection::Inverse {
-                unsafe { vld1q_f64([-1.0, 1.0].as_ptr()) }
-            } else {
-                unsafe { vld1q_f64([1.0, -1.0].as_ptr()) }
-            },
-            rotation: if direction == FftDirection::Inverse {
                 unsafe { vld1q_f64([-1.0, 1.0].as_ptr()) }
             } else {
                 unsafe { vld1q_f64([1.0, -1.0].as_ptr()) }
@@ -287,18 +259,6 @@ impl Rotate90F64 {
     #[inline(always)]
     pub unsafe fn rotate(&self, values: float64x2_t) -> float64x2_t {
         unsafe { vmulq_f64(self.sign, vextq_f64(values, values, 1)) }
-    }
-
-    /// Rotates `values` and adds the result to `acc`, with a fused multiply-add.
-    #[inline(always)]
-    pub unsafe fn rotate_and_add(&self, acc: float64x2_t, values: float64x2_t) -> float64x2_t {
-        unsafe { vfmaq_f64(acc, vextq_f64(values, values, 1), self.rotation) }
-    }
-
-    /// Rotates `values` and subtracts the result from `acc`, with a fused multiply-subtract.
-    #[inline(always)]
-    pub unsafe fn rotate_and_sub(&self, acc: float64x2_t, values: float64x2_t) -> float64x2_t {
-        unsafe { vfmsq_f64(acc, vextq_f64(values, values, 1), self.rotation) }
     }
 
     #[inline(always)]
