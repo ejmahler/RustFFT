@@ -1144,8 +1144,9 @@ impl AvxVector256 for __m256 {
     #[inline(always)]
     unsafe fn load_partial1_complex(ptr: *const Complex<Self::ScalarType>) -> Self::HalfVector {
         unsafe {
-            let data = _mm_load_sd(ptr as *const f64);
-            _mm_castpd_ps(data)
+            // Read as Complex<f32>: a Complex<f32> is 4-byte aligned, so an f64 load is UB at 4 mod 8.
+            let c = ptr.read_unaligned();
+            _mm_setr_ps(c.re, c.im, 0.0, 0.0)
         }
     }
     #[inline(always)]
