@@ -1131,14 +1131,27 @@ impl AvxVector256 for __m256 {
         ptr: *const Complex<Self::ScalarType>,
         indexes: __m128i,
     ) -> Self {
-        unsafe { _mm256_castpd_ps(_mm256_i32gather_pd(ptr as *const f64, indexes, 8)) }
+        unsafe {
+            // Complex<f32> is 4-byte aligned: read each element without an f64 load.
+            let mut idx = [0i32; 4];
+            _mm_storeu_si128(idx.as_mut_ptr() as *mut __m128i, indexes);
+            let c = |i: usize| ptr.offset(idx[i] as isize).read_unaligned();
+            let (c0, c1, c2, c3) = (c(0), c(1), c(2), c(3));
+            _mm256_setr_ps(c0.re, c0.im, c1.re, c1.im, c2.re, c2.im, c3.re, c3.im)
+        }
     }
     #[inline(always)]
     unsafe fn gather_complex_avx2_index64(
         ptr: *const Complex<Self::ScalarType>,
         indexes: __m256i,
     ) -> Self {
-        unsafe { _mm256_castpd_ps(_mm256_i64gather_pd(ptr as *const f64, indexes, 8)) }
+        unsafe {
+            let mut idx = [0i64; 4];
+            _mm256_storeu_si256(idx.as_mut_ptr() as *mut __m256i, indexes);
+            let c = |i: usize| ptr.offset(idx[i] as isize).read_unaligned();
+            let (c0, c1, c2, c3) = (c(0), c(1), c(2), c(3));
+            _mm256_setr_ps(c0.re, c0.im, c1.re, c1.im, c2.re, c2.im, c3.re, c3.im)
+        }
     }
 
     #[inline(always)]
@@ -1164,7 +1177,10 @@ impl AvxVector256 for __m256 {
     #[inline(always)]
     unsafe fn store_partial1_complex(ptr: *mut Complex<Self::ScalarType>, data: Self::HalfVector) {
         unsafe {
-            _mm_store_sd(ptr as *mut f64, _mm_castps_pd(data));
+            // Write as two f32s: a Complex<f32> is 4-byte aligned, an f64 store is UB at 4 mod 8.
+            let re = _mm_cvtss_f32(data);
+            let im = _mm_cvtss_f32(_mm_shuffle_ps::<0b01_01_01_01>(data, data));
+            ptr.write_unaligned(Complex::new(re, im));
         }
     }
     #[inline(always)]
@@ -1480,11 +1496,23 @@ impl AvxVector128 for __m128 {
     }
     #[inline(always)]
     unsafe fn gather32_complex_avx2(ptr: *const Complex<f32>, indexes: __m128i) -> Self {
-        unsafe { _mm_castpd_ps(_mm_i32gather_pd(ptr as *const f64, indexes, 8)) }
+        unsafe {
+            let mut idx = [0i32; 4];
+            _mm_storeu_si128(idx.as_mut_ptr() as *mut __m128i, indexes);
+            let c0 = ptr.offset(idx[0] as isize).read_unaligned();
+            let c1 = ptr.offset(idx[1] as isize).read_unaligned();
+            _mm_setr_ps(c0.re, c0.im, c1.re, c1.im)
+        }
     }
     #[inline(always)]
     unsafe fn gather64_complex_avx2(ptr: *const Complex<f32>, indexes: __m128i) -> Self {
-        unsafe { _mm_castpd_ps(_mm_i64gather_pd(ptr as *const f64, indexes, 8)) }
+        unsafe {
+            let mut idx = [0i64; 2];
+            _mm_storeu_si128(idx.as_mut_ptr() as *mut __m128i, indexes);
+            let c0 = ptr.offset(idx[0] as isize).read_unaligned();
+            let c1 = ptr.offset(idx[1] as isize).read_unaligned();
+            _mm_setr_ps(c0.re, c0.im, c1.re, c1.im)
+        }
     }
 }
 
