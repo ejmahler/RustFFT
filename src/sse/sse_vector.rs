@@ -306,13 +306,13 @@ impl SimdVector for __m128 {
     unsafe fn load1_lo_complex(ptr: *const Complex<Self::ScalarType>) -> Self {
         // Complex<f32> is only 4-byte aligned, so read it as a Complex, not as an f64.
         let c = unsafe { ptr.read_unaligned() };
-        _mm_setr_ps(c.re, c.im, 0.0, 0.0)
+        unsafe { _mm_setr_ps(c.re, c.im, 0.0, 0.0) }
     }
 
     #[inline(always)]
     unsafe fn load1_dup_complex(ptr: *const Complex<Self::ScalarType>) -> Self {
         let c = unsafe { ptr.read_unaligned() };
-        _mm_setr_ps(c.re, c.im, c.re, c.im)
+        unsafe { _mm_setr_ps(c.re, c.im, c.re, c.im) }
     }
 
     #[inline(always)]
