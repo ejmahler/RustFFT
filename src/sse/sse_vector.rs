@@ -304,12 +304,15 @@ impl SimdVector for __m128 {
 
     #[inline(always)]
     unsafe fn load1_lo_complex(ptr: *const Complex<Self::ScalarType>) -> Self {
-        unsafe { _mm_castpd_ps(_mm_load_sd(ptr as *const f64)) }
+        // Complex<f32> is only 4-byte aligned, so read it as a Complex, not as an f64.
+        let c = unsafe { ptr.read_unaligned() };
+        _mm_setr_ps(c.re, c.im, 0.0, 0.0)
     }
 
     #[inline(always)]
     unsafe fn load1_dup_complex(ptr: *const Complex<Self::ScalarType>) -> Self {
-        unsafe { _mm_castpd_ps(_mm_load1_pd(ptr as *const f64)) }
+        let c = unsafe { ptr.read_unaligned() };
+        _mm_setr_ps(c.re, c.im, c.re, c.im)
     }
 
     #[inline(always)]
@@ -321,16 +324,16 @@ impl SimdVector for __m128 {
 
     #[inline(always)]
     unsafe fn store1_lo_complex(ptr: *mut Complex<Self::ScalarType>, data: Self) {
-        unsafe {
-            _mm_storel_pd(ptr as *mut f64, _mm_castps_pd(data));
-        }
+        let mut lanes = [0f32; 4];
+        unsafe { _mm_storeu_ps(lanes.as_mut_ptr(), data) };
+        unsafe { ptr.write_unaligned(Complex::new(lanes[0], lanes[1])) };
     }
 
     #[inline(always)]
     unsafe fn store1_hi_complex(ptr: *mut Complex<Self::ScalarType>, data: Self) {
-        unsafe {
-            _mm_storeh_pd(ptr as *mut f64, _mm_castps_pd(data));
-        }
+        let mut lanes = [0f32; 4];
+        unsafe { _mm_storeu_ps(lanes.as_mut_ptr(), data) };
+        unsafe { ptr.write_unaligned(Complex::new(lanes[2], lanes[3])) };
     }
 
     #[inline(always)]
