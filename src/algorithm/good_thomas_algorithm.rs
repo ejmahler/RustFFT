@@ -87,7 +87,9 @@ impl<T: FftNum> GoodThomasAlgorithm<T> {
             std::mem::swap(&mut width_fft, &mut height_fft);
         }
 
-        let len = width * height;
+        let len = width
+            .checked_mul(height)
+            .expect("GoodThomasAlgorithm length overflow");
 
         // Collect some data about what kind of scratch space our inner FFTs need
         let width_inplace_scratch = width_fft.get_inplace_scratch_len();
@@ -628,6 +630,29 @@ mod unit_tests {
         }) as Arc<dyn Fft<f32>>;
 
         GoodThomasAlgorithmSmall::new(width_fft, height_fft);
+    }
+
+    #[test]
+    #[should_panic(expected = "GoodThomasAlgorithm length overflow")]
+    fn test_good_thomas_rejects_inner_len_product_overflow() {
+        // Same hazard as the GoodThomasAlgorithmSmall test above: a wrapped length would validate a tiny
+        // buffer, and then reach the transpose with the original huge dimensions.
+        let width_fft = Arc::new(BigScratchAlgorithm {
+            len: usize::MAX,
+            inplace_scratch: 0,
+            outofplace_scratch: 0,
+            immut_scratch: 0,
+            direction: FftDirection::Forward,
+        }) as Arc<dyn Fft<f32>>;
+        let height_fft = Arc::new(BigScratchAlgorithm {
+            len: usize::MAX - 2,
+            inplace_scratch: 0,
+            outofplace_scratch: 0,
+            immut_scratch: 0,
+            direction: FftDirection::Forward,
+        }) as Arc<dyn Fft<f32>>;
+
+        GoodThomasAlgorithm::new(width_fft, height_fft);
     }
 
     #[test]
