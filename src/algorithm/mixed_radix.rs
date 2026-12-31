@@ -64,7 +64,9 @@ impl<T: FftNum> MixedRadix<T> {
         let width = width_fft.len();
         let height = height_fft.len();
 
-        let len = width * height;
+        let len = width
+            .checked_mul(height)
+            .expect("MixedRadix length overflow");
 
         let mut twiddles = vec![Complex::zero(); len];
         for (x, twiddle_chunk) in twiddles.chunks_exact_mut(height).enumerate() {
@@ -514,6 +516,29 @@ mod unit_tests {
         }) as Arc<dyn Fft<f32>>;
 
         MixedRadixSmall::new(width_fft, height_fft);
+    }
+
+    #[test]
+    #[should_panic(expected = "MixedRadix length overflow")]
+    fn test_mixed_radix_rejects_inner_len_product_overflow() {
+        // Same hazard as the MixedRadixSmall test above: a wrapped length would validate a tiny
+        // buffer, and then reach the transpose with the original huge dimensions.
+        let width_fft = Arc::new(BigScratchAlgorithm {
+            len: usize::MAX,
+            inplace_scratch: 0,
+            outofplace_scratch: 0,
+            immut_scratch: 0,
+            direction: FftDirection::Forward,
+        }) as Arc<dyn Fft<f32>>;
+        let height_fft = Arc::new(BigScratchAlgorithm {
+            len: usize::MAX,
+            inplace_scratch: 0,
+            outofplace_scratch: 0,
+            immut_scratch: 0,
+            direction: FftDirection::Forward,
+        }) as Arc<dyn Fft<f32>>;
+
+        MixedRadix::new(width_fft, height_fft);
     }
 
     // Verify that the mixed radix algorithm correctly provides scratch space to inner FFTs
